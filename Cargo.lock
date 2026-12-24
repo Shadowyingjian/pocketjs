@@ -1996,6 +1996,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "pocket-rtthread-runtime"
+version = "0.18.0"
+dependencies = [
+ "pocket-archive",
+]
+
+[[package]]
 name = "pocket-draw-ops"
 version = "0.18.0"
 dependencies = [

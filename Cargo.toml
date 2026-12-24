@@ -66,6 +66,7 @@ members = [
     "engine/render/tex-cache",
     "engine/runtime",
     "programs/sdk/archive",
+    "programs/rt-thread/archive",
     "engine/spec",
     "programs/native/runtime",
     "programs/web/wasm",
