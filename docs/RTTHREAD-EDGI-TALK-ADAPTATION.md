@@ -109,6 +109,16 @@ Edgi-Talk 当前工程没有 RTC 设备注册。该警告不影响 PocketJS bund
 
 ## 构建和验证
 
+### Git 中的构建快照
+
+为方便快速复原，已提交 `platforms/rt-thread/edgi-talk/artifacts/` 中的 bundle、ELF、HEX 和 MAP 构建产物，以及 `tools/rt-thread/restore-edgi-talk.ps1` 恢复脚本。`.pocket-build` 仍保持忽略，不提交工具链、BSP 中间文件和 SCons 缓存。
+
+```powershell
+.\tools\rt-thread\restore-edgi-talk.ps1 -Build
+```
+
+脚本固定使用 BSP commit `6cc6f6ff2b78243e5caf7def36fdf4371ecdb6e7`，同步已提交的 PocketJS 适配文件，再执行 Python 2 SCons 构建。
+
 ### Bundle
 
 ```powershell
