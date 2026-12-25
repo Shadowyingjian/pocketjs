@@ -111,7 +111,7 @@ Edgi-Talk 当前工程没有 RTC 设备注册。该警告不影响 PocketJS bund
 
 ### Git 中的构建快照
 
-为方便快速复原，已提交 `platforms/rt-thread/edgi-talk/artifacts/` 中的 bundle、ELF、HEX 和 MAP 构建产物，以及 `tools/rt-thread/restore-edgi-talk.ps1` 恢复脚本。`.pocket-build` 仍保持忽略，不提交工具链、BSP 中间文件和 SCons 缓存。
+为方便快速复原，已提交 `platforms/rt-thread/edgi-talk/artifacts/` 中的 bundle、ELF、HEX 和 MAP 构建产物，以及 `tools/rt-thread/restore-edgi-talk.ps1` 恢复脚本。`.pocket-build` 仍保持忽略，不提交工具链、BSP 中间文件和 SCons 缓存。补充工具链环境 ZIP 不提交 Git，需要按照 `platforms/rt-thread/environment/README.md` 人工拷贝和解压。
 
 ```powershell
 .\tools\rt-thread\restore-edgi-talk.ps1 -Build
