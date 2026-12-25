@@ -1,0 +1,142 @@
+# PocketJS RT-Thread integration.
+#
+# Include this file from an RT-Thread application's SConscript:
+#   objs += SConscript(os.path.join(POCKETJS_ROOT, 'platforms', 'rt-thread',
+#                                  'SConscript'),
+#                      variant_dir='pocketjs', duplicate=0)
+#
+# Required environment variables when POCKETJS is enabled:
+#   POCKETJS_ROOT              PocketJS checkout
+#   POCKET_PROFILE_EXPORT_DIR  output of `pocket host export`
+#   POCKETJS_BUNDLE            .pkb file to embed
+#
+# Optional:
+#   POCKET_RUNTIME_ARCHIVE     prebuilt libpocket_archive.a
+#   POCKETJS_RUST_FROM_SOURCE  build programs/rt-thread/archive with Cargo
+#   POCKETJS_QUICKJS_SOURCE    QuickJS-NG source directory
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+from building import *
+
+cwd = GetCurrentDir()
+root = os.path.abspath(os.path.join(cwd, '..', '..'))
+env = GetCurrentEnv()
+RUST_TARGET = 'thumbv8m.main-none-eabihf'
+ARCHIVE = 'libpocket_archive.a'
+
+
+def _fail(message):
+    print('pocketjs: ' + message)
+    sys.exit(1)
+
+
+def PocketjsEmbed(name, path):
+    if not re.match(r'^[a-z][a-z0-9_]*$', name):
+        _fail('embed name %r must match [a-z][a-z0-9_]*' % name)
+    source = os.path.abspath(path)
+    if not GetOption('clean') and not os.path.isfile(source):
+        _fail('missing embedded file ' + source)
+    out = os.path.join(Dir('.').abspath, 'pocketjs_embed_%s.S' % name)
+    symbol = 'pocketjs_' + name
+    text = '\n'.join([
+        '    .section .rodata.%s, "a"' % symbol,
+        '    .balign 64',
+        '    .global %s_data' % symbol,
+        '%s_data:' % symbol,
+        '    .incbin "%s"' % source.replace('\\', '/').replace('"', '\\"'),
+        '%s_end:' % symbol,
+        '    .balign 4',
+        '    .global %s_size' % symbol,
+        '%s_size:' % symbol,
+        '    .word %s_end - %s_data' % (symbol, symbol),
+        '',
+    ])
+    if not os.path.isdir(os.path.dirname(out)):
+        os.makedirs(os.path.dirname(out))
+    if not os.path.isfile(out) or open(out).read() != text:
+        with open(out, 'w') as handle:
+            handle.write(text)
+    return DefineGroup('PocketJS ' + name, [out], depend=[''])
+
+
+Export('PocketjsEmbed')
+
+objs = []
+enabled = GetDepend('POCKETJS') or os.environ.get('POCKETJS_ENABLE', '') == '1'
+if enabled:
+    profile = os.environ.get('POCKET_PROFILE_EXPORT_DIR', '')
+    if not profile or not os.path.isfile(os.path.join(profile, 'pocket_profile.h')):
+        _fail('set POCKET_PROFILE_EXPORT_DIR to a pocket host export directory')
+
+    build_dir = Dir('.').abspath
+    archive = os.environ.get('POCKET_RUNTIME_ARCHIVE', '')
+    if GetDepend('POCKETJS_RUST_FROM_SOURCE') or not archive:
+        cargo_dir = os.path.join(build_dir, 'cargo')
+        archive = os.path.join(cargo_dir, RUST_TARGET, 'release', ARCHIVE)
+        if not GetOption('clean'):
+            cargo = os.environ.get('POCKETJS_CARGO') or shutil.which('cargo')
+            if not cargo:
+                _fail('cargo not found; set POCKETJS_CARGO or add Cargo to PATH')
+            command = [cargo, 'build', '--release', '--locked', '--no-default-features',
+                       '--target', RUST_TARGET, '--manifest-path',
+                       os.path.join(root, 'programs', 'rt-thread', 'archive', 'Cargo.toml')]
+            if GetDepend('POCKETJS_FAST_RASTER'):
+                command += ['--features', 'fast-raster']
+            cargo_env = dict(os.environ, CARGO_TARGET_DIR=cargo_dir,
+                             CARGO_PROFILE_RELEASE_PANIC='abort')
+            try:
+                subprocess.check_call(command, cwd=root, env=cargo_env)
+            except (OSError, subprocess.CalledProcessError) as error:
+                _fail('cargo build failed: %s' % error)
+    archive = os.path.abspath(archive)
+    if not GetOption('clean') and not os.path.isfile(archive):
+        _fail('missing Rust archive ' + archive)
+    env.AppendUnique(LINKFLAGS_POST=[archive])
+    env.Append(PROGEMITTER=[lambda target, source, env, a=archive:
+                            (env.Depends(target, a) or (target, source))])
+    Export('pocketjs_runtime_archive')
+
+    bundle = os.environ.get('POCKETJS_BUNDLE', '')
+    if bundle:
+        objs += PocketjsEmbed('bundle', bundle)
+
+    cpppath = [
+        os.path.join(cwd, 'edgi-talk', 'include'),
+        os.path.join(root, 'contracts', 'generated'),
+        os.path.join(root, 'engine', 'guest-quickjs', 'include'),
+        os.path.abspath(profile),
+    ]
+    flags = ' -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare'
+    source = [File('edgi-talk/src/edgi_talk_pocket.c')]
+    objs += DefineGroup('PocketJS Edgi-Talk', source, depend=[''],
+                        CPPPATH=cpppath, LOCAL_CCFLAGS=flags)
+
+    qjs_dir = os.environ.get('POCKETJS_QUICKJS_SOURCE', '')
+    if not qjs_dir:
+        resolver = os.path.join(cwd, 'tools', 'resolve_quickjs.py')
+        try:
+            qjs_dir = subprocess.check_output([sys.executable, resolver, root],
+                                              text=True).strip()
+        except (OSError, subprocess.CalledProcessError) as error:
+            _fail('cannot resolve QuickJS-NG sources: %s' % error)
+    if not os.path.isfile(os.path.join(qjs_dir, 'quickjs.c')):
+        _fail('QuickJS-NG quickjs.c not found in ' + qjs_dir)
+
+    qjs_flags = flags + ' -O2 -DNDEBUG -fno-strict-aliasing -funsigned-char'
+    qjs_flags += ' -DQUICKJS_NG_BUILD -Wno-undef -Wno-implicit-fallthrough'
+    qjs_build = os.path.join(build_dir, 'quickjs')
+    for filename in ('dtoa.c', 'libregexp.c', 'libunicode.c', 'quickjs.c'):
+        objs += env.Object(os.path.join(qjs_build, os.path.splitext(filename)[0] + '.o'),
+                           os.path.join(qjs_dir, filename),
+                           CPPPATH=env['CPPPATH'] + cpppath + [qjs_dir],
+                           CCFLAGS=env['CCFLAGS'] + qjs_flags)
+    guest = os.path.join(root, 'engine', 'guest-quickjs', 'src', 'guest.c')
+    objs += env.Object(os.path.join(build_dir, 'pocket_guest_quickjs.o'), guest,
+                       CPPPATH=env['CPPPATH'] + cpppath + [qjs_dir],
+                       CCFLAGS=env['CCFLAGS'] + qjs_flags)
+
+Return('objs')

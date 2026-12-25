@@ -1,0 +1,31 @@
+import os
+from building import *
+
+cwd = GetCurrentDir()
+sources = Glob(os.path.join(cwd, "src", "*.c"))
+sources += Glob(os.path.join(cwd, "quickjs", "*.c"))
+sources += Glob(os.path.join(cwd, "src", "*.S"))
+
+bundle = os.environ.get("POCKETJS_BUNDLE", "")
+embed = os.path.join(cwd, "src", "pocketjs_embed_bundle.S")
+if bundle and (not os.path.isfile(embed) or os.path.getmtime(embed) < os.path.getmtime(bundle)):
+    with open(embed, "w") as handle:
+        handle.write('    .section .rodata.pocketjs_bundle, "a"\n')
+        handle.write("    .balign 64\n    .global pocketjs_bundle_data\n")
+        handle.write('pocketjs_bundle_data:\n    .incbin "%s"\n' % bundle.replace('\\\\', '/').replace('"', '\\\"'))
+        handle.write("pocketjs_bundle_end:\n    .balign 4\n    .global pocketjs_bundle_size\n")
+        handle.write("pocketjs_bundle_size:\n    .word pocketjs_bundle_end - pocketjs_bundle_data\n")
+    sources += [embed]
+
+group = DefineGroup(
+    "PocketJS_Edgi_Talk",
+    sources,
+    depend=[""],
+    CPPPATH=[os.path.join(cwd, "include"),
+             os.path.join(cwd, "include", "pocket"),
+             os.path.join(cwd, "quickjs")],
+    CPPDEFINES=["CONFIG_BIGNUM", "QJS_FREERTOS"],
+    LIBS=["pocket_archive"],
+    LIBPATH=[cwd],
+)
+Return("group")

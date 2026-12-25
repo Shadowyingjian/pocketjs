@@ -1,0 +1,21 @@
+[package]
+name = "pocket-rtthread-runtime"
+edition = "2021"
+version.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "PocketJS RT-Thread runtime archive"
+publish = false
+
+[lib]
+name = "pocket_archive"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+pocket-archive = { workspace = true, features = ["software-renderer"] }
+
+[features]
+default = ["std"]
+std = ["pocket-archive/std"]
+fast-raster = ["pocket-archive/fast-raster"]

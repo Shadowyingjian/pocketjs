@@ -21,6 +21,8 @@ PocketJS: started (rtthread-edgi-talk, ABI 12)
 
 ## 适配结构
 
+仓库中的 `edgi-talk-pocketjs/` 是面向其他用户的独立输出，只保留 PocketJS 编译/框架核心、RT-Thread Runtime archive 和 Edgi-Talk 适配；PSP、Vita、3DS、ESP-IDF、Linux、Web、GBA 等平台实现未复制到该目录。独立输出的入口和说明见 `edgi-talk-pocketjs/README.md`。
+
 目标工程为：
 
 ```text

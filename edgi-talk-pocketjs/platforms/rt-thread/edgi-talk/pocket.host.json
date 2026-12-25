@@ -1,0 +1,21 @@
+{
+  "format": "pocket-host/2",
+  "id": "rtthread-edgi-talk",
+  "platform": "rtthread",
+  "form": "takeover",
+  "cadences": [60],
+  "display": {
+    "logicalViewports": [[480, 800]],
+    "presentations": ["integer-fit"],
+    "rasterDensity": 1,
+    "animation": "repaint"
+  },
+  "panel": {
+    "primary": [480, 800]
+  },
+  "capabilities": [
+    "input.pointer",
+    "input.touch",
+    "text.glyphs.baked"
+  ]
+}
